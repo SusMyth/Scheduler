@@ -1,3 +1,4 @@
+
 import { Schedule } from "../types/schedule";
 
 type ScheduleSidebarProps = {
@@ -16,41 +17,60 @@ export default function ScheduleSidebar({
   onToggleVisibility,
 }: ScheduleSidebarProps) {
   return (
-    <aside className="w-64 border-r pr-6">
+    <aside className="w-64 shrink-0 border-r pr-6">
       <h2 className="mb-4 text-sm font-semibold uppercase tracking-wide">
         My Schedules
       </h2>
 
       <div className="space-y-2">
         {schedules.map((schedule) => (
-          <button
+          <div
             key={schedule.id}
-            onClick={() => onSelectedSchedule(schedule.id)}
-            className={`flex items-center gap-3 rounded-lg p-2 text-left ${
-                activeScheduleId === schedule.id
-                    ? "bg-gray-100"
-                    : "hover:bg-gray-50"
+            className={`flex items-center gap-3 rounded-lg p-2 ${
+              activeScheduleId === schedule.id
+                ? "bg-gray-100 text-black"
+                : "hover:bg-gray-50 hover:text-black"
             }`}
           >
             <input
               type="checkbox"
               checked={schedule.visible}
-              onChange={() => onToggleVisibility(schedule.id)}
-              onClick = {(event) => event.stopPropagation()}
-            />
-            <div
-              className="h-3 w-3 rounded-full"
-              style={{ backgroundColor: schedule.color }}
+              aria-label={`Show ${schedule.name}`}
+              onChange={() =>
+                onToggleVisibility(schedule.id)
+              }
+              className="h-4 w-4 cursor-pointer"
             />
 
-            <span>{schedule.name}</span>
-          </button>
+            <button
+              type="button"
+              onClick={() =>
+                onSelectedSchedule(schedule.id)
+              }
+              aria-pressed={
+                activeScheduleId === schedule.id
+              }
+              className="flex min-w-0 flex-1 items-center gap-3 text-left"
+            >
+              <div
+                className="h-3 w-3 shrink-0 rounded-full"
+                style={{
+                  backgroundColor: schedule.color,
+                }}
+              />
+
+              <span className="truncate">
+                {schedule.name}
+              </span>
+            </button>
+          </div>
         ))}
       </div>
 
       <button
+        type="button"
         onClick={onCreateSchedule}
-        className="mt-6 w-full rounded-lg border border-dashed p-2 text-sm hover:bg-gray-50"
+        className="mt-6 w-full rounded-lg border border-dashed p-2 text-sm hover:bg-gray-50 hover:text-black"
       >
         + New Schedule
       </button>

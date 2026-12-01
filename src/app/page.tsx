@@ -1,10 +1,13 @@
+
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import SchedulerGrid from "./components/SchedulerGrid";
 import ScheduleSidebar from "./components/ScheduleSidebar";
 import { Schedule } from "./types/schedule";
 import CreateScheduleModal from "./components/CreateScheduleModal";
+
+const STORAGE_KEY = "scheduler-data-v1";
 
 const initialSchedules: Schedule[] = [
   {
@@ -19,7 +22,7 @@ const initialSchedules: Schedule[] = [
     name: "Gym",
     color: "yellow",
     cells: [],
-    visible: true
+    visible: true,
   },
 ];
 
@@ -30,12 +33,68 @@ export default function Home() {
   const [activeScheduleId, setActiveScheduleId] =
     useState<string>("classes");
 
-  const [isCreatingSchedule, setIsCreatingSchedule] = useState(false); 
+  const [isCreatingSchedule, setIsCreatingSchedule] =
+    useState(false);
+
+  const [isLoaded, setIsLoaded] = useState(false);
+
+  // Load saved schedules when the application opens.
+  useEffect(() => {
+    try {
+      const savedData = localStorage.getItem(STORAGE_KEY);
+
+      if (savedData) {
+        const parsed = JSON.parse(savedData);
+
+        if (
+          Array.isArray(parsed.schedules) &&
+          parsed.schedules.length > 0
+        ) {
+          setSchedules(parsed.schedules);
+
+          const activeExists = parsed.schedules.some(
+            (schedule: Schedule) =>
+              schedule.id === parsed.activeScheduleId
+          );
+
+          setActiveScheduleId(
+            activeExists
+              ? parsed.activeScheduleId
+              : parsed.schedules[0].id
+          );
+        }
+      }
+    } catch (error) {
+      console.error("Failed to load schedules:", error);
+    } finally {
+      setIsLoaded(true);
+    }
+  }, []);
+
+  // Save whenever schedules or active selection change.
+  useEffect(() => {
+    if (!isLoaded) return;
+
+    try {
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({
+          schedules,
+          activeScheduleId,
+        })
+      );
+    } catch (error) {
+      console.error("Failed to save schedules:", error);
+    }
+  }, [schedules, activeScheduleId, isLoaded]);
 
   const activeSchedule = schedules.find(
     (schedule) => schedule.id === activeScheduleId
   );
-   
+
+  const visibleSchedules = schedules.filter(
+    (schedule) => schedule.visible
+  );
 
   const updateScheduleCells = (
     scheduleId: string,
@@ -71,10 +130,16 @@ export default function Home() {
   const toggleScheduleVisibility = (scheduleId: string) => {
     setSchedules((currentSchedules) =>
       currentSchedules.map((schedule) =>
-        schedule.id === scheduleId ? { ...schedule, visible: !schedule.visible } : schedule
+        schedule.id === scheduleId
+          ? { ...schedule, visible: !schedule.visible }
+          : schedule
       )
     );
   };
+
+  if (!isLoaded) {
+    return <main className="p-8">Loading schedules...</main>;
+  }
 
   return (
     <main className="p-8">
@@ -88,12 +153,14 @@ export default function Home() {
           activeScheduleId={activeScheduleId}
           onSelectedSchedule={setActiveScheduleId}
           onCreateSchedule={() => setIsCreatingSchedule(true)}
-          onToggleVisibility = {toggleScheduleVisibility}
+          onToggleVisibility={toggleScheduleVisibility}
         />
 
-        <div className="flex-1">
+        <div className="min-w-0 flex-1">
           <SchedulerGrid
+            key={activeScheduleId}
             schedule={activeSchedule}
+            visibleSchedules={visibleSchedules}
             onCellsChange={(cells) => {
               if (!activeSchedule) return;
 
@@ -108,8 +175,8 @@ export default function Home() {
 
       {isCreatingSchedule && (
         <CreateScheduleModal
-        onCreate = {createSchedule}
-        onClose={() => setIsCreatingSchedule(false)}
+          onCreate={createSchedule}
+          onClose={() => setIsCreatingSchedule(false)}
         />
       )}
     </main>
