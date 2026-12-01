@@ -1,150 +1,192 @@
+
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Schedule } from "../types/schedule";
 
 type SchedulerGridProps = {
   schedule: Schedule | undefined;
+  visibleSchedules: Schedule[];
   onCellsChange: (cells: string[]) => void;
 };
 
 const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
-const times = [
-  "06:00",
-  "06:30",
-  "07:00",
-  "07:30",
-  "08:00",
-  "08:30",
-  "09:00",
-  "09:30",
-  "10:00",
-  "10:30",
-  "11:00",
-  "11:30",
-  "12:00",
-  "12:30",
-  "13:00",
-  "13:30",
-  "14:00",
-  "14:30",
-  "15:00",
-  "15:30",
-  "16:00",
-  "16:30",
-  "17:00",
-  "17:30",
-  "18:00",
-  "18:30",
-  "19:00",
-  "19:30",
-  "20:00",
-  "20:30",
-  "21:00",
-  "21:30",
-  "22:00",
-  "22:30",
-  "23:00",
-  "23:30",
-  "00:00",
-];
+const times = Array.from({ length: 37 }, (_, index) => {
+  const totalMinutes = 360 + index * 30;
+  const hours = Math.floor(totalMinutes / 60) % 24;
+  const minutes = totalMinutes % 60;
+
+  return `${String(hours).padStart(2, "0")}:${String(
+    minutes
+  ).padStart(2, "0")}`;
+});
 
 export default function SchedulerGrid({
   schedule,
+  visibleSchedules,
   onCellsChange,
 }: SchedulerGridProps) {
   const [isDragging, setIsDragging] = useState(false);
-  const [dragMode, setDragMode] = useState<"select" | "erase">("select");
+
+  const [dragMode, setDragMode] =
+    useState<"select" | "erase">("select");
+
+  // Stop dragging even when the mouse is released
+  // outside the scheduler grid.
+  useEffect(() => {
+    const stopDragging = () => setIsDragging(false);
+
+    window.addEventListener("mouseup", stopDragging);
+    window.addEventListener("blur", stopDragging);
+
+    return () => {
+      window.removeEventListener("mouseup", stopDragging);
+      window.removeEventListener("blur", stopDragging);
+    };
+  }, []);
 
   return (
-    <div
-      className="grid grid-cols-[80px_repeat(7,1fr)] gap-1"
-      onMouseUp={() => {
-        setIsDragging(false);
-      }}
-    >
-      <div></div>
+    <div>
+      <div className="mb-4 flex items-center gap-2 text-sm">
+        <span>Editing:</span>
 
-      {days.map((day) => (
-        <div
-          key={day}
-          className="p-3 text-center font-semibold"
-        >
-          {day}
-        </div>
-      ))}
+        <span
+          className="h-3 w-3 rounded-full"
+          style={{ backgroundColor: schedule?.color }}
+        />
 
-      {times.map((time) => (
-        <div key={time} className="contents">
-          <div className="border-t p-2 text-sm text-gray-500">
-            {time}
+        <span className="font-semibold">
+          {schedule?.name ?? "No schedule selected"}
+        </span>
+
+        {schedule && !schedule.visible && (
+          <span className="text-gray-500">
+            (Hidden — enable visibility to edit)
+          </span>
+        )}
+      </div>
+
+      <div
+        className="grid select-none grid-cols-[80px_repeat(7,1fr)] gap-1"
+        onMouseUp={() => setIsDragging(false)}
+      >
+        <div />
+
+        {days.map((day) => (
+          <div
+            key={day}
+            className="p-3 text-center font-semibold"
+          >
+            {day}
           </div>
+        ))}
 
-          {days.map((day) => {
-            const cellId = `${day}-${time}`;
-            const isSelected = schedule?.cells.includes(cellId) ?? false;
+        {times.map((time) => (
+          <div key={time} className="contents">
+            <div className="border-t p-2 text-sm text-gray-500">
+              {time}
+            </div>
 
-            return (
-              <button
-                key={cellId}
-                className={`h-10 border border-gray-200 ${
-                  isSelected
-                    ? "text-white"
-                    : "bg-white hover:bg-gray-100"
-                }`}
-                style={{
-                  backgroundColor: isSelected
-                    ? schedule?.color
-                    : undefined,
-                }}
-                onMouseDown={() => {
-                  if (!schedule) return;
+            {days.map((day) => {
+              const cellId = `${day}-${time}`;
 
-                  const isAlreadySelected =
-                    schedule.cells.includes(cellId);
+              // Find every visible schedule occupying this cell.
+              const matchingSchedules = visibleSchedules.filter(
+                (item) => item.cells.includes(cellId)
+              );
 
-                  setIsDragging(true);
+              const canEdit = Boolean(schedule?.visible);
 
-                  setDragMode(
-                    isAlreadySelected
-                      ? "erase"
-                      : "select"
-                  );
-
-                  const newCells = isAlreadySelected
-                    ? schedule.cells.filter(
-                        (id) => id !== cellId
-                      )
-                    : [...schedule.cells, cellId];
-
-                  onCellsChange(newCells);
-                }}
-                onMouseEnter={() => {
-                  if (!isDragging || !schedule) return;
-
-                  if (dragMode === "select") {
-                    if (schedule.cells.includes(cellId)) {
+              return (
+                <button
+                  key={cellId}
+                  type="button"
+                  title={`${day} ${time}${
+                    matchingSchedules.length
+                      ? ": " +
+                        matchingSchedules
+                          .map((item) => item.name)
+                          .join(", ")
+                      : ""
+                  }`}
+                  className={`flex h-10 overflow-hidden border border-gray-200 ${
+                    canEdit
+                      ? "cursor-pointer"
+                      : "cursor-not-allowed"
+                  } ${
+                    matchingSchedules.length === 0
+                      ? "bg-white hover:bg-gray-100"
+                      : ""
+                  }`}
+                  onMouseDown={(event) => {
+                    if (
+                      event.button !== 0 ||
+                      !schedule ||
+                      !schedule.visible
+                    ) {
                       return;
                     }
 
-                    onCellsChange([
-                      ...schedule.cells,
-                      cellId,
-                    ]);
-                  } else {
-                    onCellsChange(
-                      schedule.cells.filter(
-                        (id) => id !== cellId
-                      )
+                    event.preventDefault();
+
+                    const isAlreadySelected =
+                      schedule.cells.includes(cellId);
+
+                    setIsDragging(true);
+
+                    setDragMode(
+                      isAlreadySelected ? "erase" : "select"
                     );
-                  }
-                }}
-              />
-            );
-          })}
-        </div>
-      ))}
+
+                    const newCells = isAlreadySelected
+                      ? schedule.cells.filter(
+                          (id) => id !== cellId
+                        )
+                      : [...schedule.cells, cellId];
+
+                    onCellsChange(newCells);
+                  }}
+                  onMouseEnter={() => {
+                    if (
+                      !isDragging ||
+                      !schedule ||
+                      !schedule.visible
+                    ) {
+                      return;
+                    }
+
+                    if (dragMode === "select") {
+                      if (schedule.cells.includes(cellId)) {
+                        return;
+                      }
+
+                      onCellsChange([
+                        ...schedule.cells,
+                        cellId,
+                      ]);
+                    } else {
+                      onCellsChange(
+                        schedule.cells.filter(
+                          (id) => id !== cellId
+                        )
+                      );
+                    }
+                  }}
+                >
+                  {matchingSchedules.map((item) => (
+                    <div
+                      key={item.id}
+                      className="pointer-events-none h-full flex-1"
+                      style={{ backgroundColor: item.color }}
+                    />
+                  ))}
+                </button>
+              );
+            })}
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
